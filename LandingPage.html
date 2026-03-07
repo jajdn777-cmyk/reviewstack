@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ReputationShield — AI Review Defense</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Instrument+Serif:ital@0;1&family=Syne:wght@400;500;600;700;800&family=JetBrains+Mono:wght@300;400&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --ink:#04060C;
+  --paper:#F4EFE6;
+  --gold:#C9A84C;
+  --gold2:#E8C97A;
+  --gold3:rgba(201,168,76,0.12);
+  --line:rgba(244,239,230,0.07);
+  --mist:rgba(244,239,230,0.04);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--ink);color:var(--paper);font-family:'Syne',sans-serif;overflow-x:hidden}
+
+/* ── BACKGROUND CANVAS ───────────────────────────────── */
+#bgCanvas{position:fixed;inset:0;z-index:0;pointer-events:none;width:100%;height:100%}
+
+/* ── NOISE ───────────────────────────────────────────── */
+#noise{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.28;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E")}
+
+/* everything above bg */
+nav,section,.stats-wrap,.mwrap,footer{position:relative;z-index:2}
+
+/* ── NAV ─────────────────────────────────────────────── */
+nav{position:fixed;top:0;left:0;right:0;z-index:50;padding:26px 52px;
+  display:flex;align-items:center;justify-content:space-between;
+  transition:padding .5s cubic-bezier(.23,1,.32,1),background .5s,border-color .5s;
+  border-bottom:1px solid transparent}
+nav.stuck{padding:15px 52px;background:rgba(4,6,12,.88);backdrop-filter:blur(28px) saturate(180%);border-color:var(--line)}
+.nlogo{display:flex;align-items:center;gap:10px;text-decoration:none;
+  font-family:'Bebas Neue',cursive;font-size:21px;letter-spacing:.13em;color:var(--paper)}
+.gem{width:26px;height:26px;flex-shrink:0;
+  background:conic-gradient(from 0deg,var(--gold),var(--gold2),var(--gold),#8A6520,var(--gold));
+  clip-path:polygon(50% 0%,93% 25%,93% 75%,50% 100%,7% 75%,7% 25%);
+  box-shadow:0 0 18px rgba(201,168,76,.45),0 0 40px rgba(201,168,76,.15)}
+.ncta{padding:9px 22px;border:1px solid var(--gold);color:var(--gold);
+  font-family:'Syne',sans-serif;font-size:11px;font-weight:700;
+  letter-spacing:.12em;text-transform:uppercase;border-radius:2px;
+  text-decoration:none;transition:all .3s}
+.ncta:hover{background:var(--gold);color:var(--ink);box-shadow:0 0 28px rgba(201,168,76,.35)}
+
+/* ── HERO ────────────────────────────────────────────── */
+.hero{min-height:100vh;display:grid;place-items:center;
+  padding:130px 52px 90px;overflow:hidden;position:relative}
+.hero-inner{max-width:1120px;width:100%;
+  display:grid;grid-template-columns:1fr 1fr;gap:80px;align-items:center;position:relative;z-index:2}
+
+/* Parallax depth layers */
+.hero-glow-1{position:absolute;width:700px;height:700px;border-radius:50%;
+  background:radial-gradient(circle,rgba(201,168,76,.06) 0%,transparent 70%);
+  top:50%;left:35%;transform:translate(-50%,-50%);pointer-events:none;z-index:0}
+.hero-glow-2{position:absolute;width:400px;height:400px;border-radius:50%;
+  background:radial-gradient(circle,rgba(26,86,255,.05) 0%,transparent 70%);
+  top:20%;right:10%;pointer-events:none;z-index:0}
+
+.eyebrow{display:inline-flex;align-items:center;gap:10px;
+  font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:300;
+  color:var(--gold);letter-spacing:.16em;text-transform:uppercase;margin-bottom:26px}
+.ebar{width:36px;height:1px;background:linear-gradient(90deg,var(--gold),transparent)}
+
+.h1{font-family:'Instrument Serif',serif;
+  font-size:clamp(2.8rem,6vw,5.8rem);line-height:1.01;
+  letter-spacing:-.025em;color:var(--paper);margin-bottom:26px}
+.h1 em{font-style:italic;color:var(--gold)}
+/* clip-path word reveal */
+.wline{display:block;overflow:hidden;line-height:1.15}
+.wword{display:inline-block}
+
+.sub{font-size:14px;color:rgba(244,239,230,.45);line-height:1.85;
+  font-weight:400;margin-bottom:46px;max-width:410px}
+
+/* form */
+.fwrap{display:flex;flex-direction:column;gap:11px;max-width:430px}
+.frow{display:flex}
+.femail{flex:1;padding:15px 18px;
+  background:rgba(244,239,230,.04);
+  border:1px solid rgba(244,239,230,.1);border-right:none;
+  color:var(--paper);font-family:'Syne',sans-serif;font-size:13px;
+  outline:none;border-radius:2px 0 0 2px;
+  transition:border-color .3s,background .35s;min-width:0}
+.femail:focus{border-color:rgba(201,168,76,.6);background:rgba(201,168,76,.04)}
+.femail::placeholder{color:rgba(244,239,230,.22)}
+.fbtn{padding:15px 22px;background:linear-gradient(135deg,var(--gold),#9A6B18);
+  border:none;color:var(--ink);font-family:'Syne',sans-serif;
+  font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;
+  border-radius:0 2px 2px 0;cursor:pointer;white-space:nowrap;
+  transition:all .35s cubic-bezier(.23,1,.32,1)}
+.fbtn:hover{background:linear-gradient(135deg,var(--gold2),var(--gold));
+  box-shadow:0 0 32px rgba(201,168,76,.4),0 8px 24px rgba(201,168,76,.2)}
+.fnote{font-family:'JetBrains Mono',monospace;font-size:10px;
+  color:rgba(244,239,230,.28);letter-spacing:.05em;
+  display:flex;align-items:center;gap:6px}
+.pulse-dot{width:6px;height:6px;border-radius:50%;background:var(--gold);
+  animation:pdot 2.2s ease-in-out infinite;flex-shrink:0}
+@keyframes pdot{0%,100%{opacity:1;box-shadow:0 0 6px var(--gold)}50%{opacity:.2;box-shadow:none}}
+.ok-box{padding:16px 22px;border:1px solid rgba(201,168,76,.4);
+  background:rgba(201,168,76,.07);border-radius:2px;
+  font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--gold)}
+
+/* HERO 3D CARDS */
+.hero-right{position:relative;height:460px;perspective:1100px}
+.hcard{position:absolute;width:296px;padding:22px;border-radius:4px;
+  border:1px solid rgba(244,239,230,.07);
+  background:linear-gradient(135deg,rgba(244,239,230,.035),rgba(244,239,230,.008));
+  backdrop-filter:blur(24px);transform-style:preserve-3d;
+  transition:transform .7s cubic-bezier(.23,1,.32,1),box-shadow .4s}
+.hcard:hover{box-shadow:0 32px 64px rgba(0,0,0,.5)}
+.hc1{top:0;left:0;transform:rotateX(9deg) rotateY(-13deg) rotateZ(-2deg);z-index:3}
+.hc2{top:105px;left:44px;z-index:2;
+  background:linear-gradient(135deg,rgba(201,168,76,.055),rgba(201,168,76,.01));
+  border-color:rgba(201,168,76,.14);
+  transform:rotateX(5deg) rotateY(-7deg) rotateZ(1deg)}
+.hc3{top:215px;left:88px;z-index:1;
+  transform:rotateX(2deg) rotateY(-3deg) rotateZ(2deg)}
+.hl{font-family:'JetBrains Mono',monospace;font-size:9px;
+  letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-bottom:9px}
+.ht{font-family:'Instrument Serif',serif;font-size:16px;color:var(--paper);margin-bottom:5px}
+.hd{font-size:11px;color:rgba(244,239,230,.38);line-height:1.6}
+.srow{display:flex;gap:2px;margin:7px 0;font-size:11px}
+
+/* ── MARQUEE ─────────────────────────────────────────── */
+.mwrap{overflow:hidden;border-top:1px solid var(--line);
+  border-bottom:1px solid var(--line);padding:16px 0;
+  background:rgba(244,239,230,.012)}
+.mtrack{display:flex;gap:52px;width:max-content;animation:mq 24s linear infinite}
+.mtrack:hover{animation-play-state:paused}
+@keyframes mq{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.mi{display:flex;align-items:center;gap:9px;
+  font-family:'JetBrains Mono',monospace;font-size:10px;
+  letter-spacing:.12em;color:rgba(244,239,230,.28);
+  white-space:nowrap;text-transform:uppercase}
+.ms{color:var(--gold);font-size:13px}
+
+/* ── STATS ───────────────────────────────────────────── */
+.stats-wrap{max-width:1120px;margin:0 auto;padding:80px 52px 0}
+.sgrid{display:grid;grid-template-columns:repeat(4,1fr);
+  gap:1px;background:var(--line);border:1px solid var(--line)}
+.scell{padding:38px 30px;background:var(--ink);
+  position:relative;overflow:hidden;transition:background .45s}
+.scell:hover{background:rgba(201,168,76,.025)}
+.scell-shine{position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--gold),transparent);
+  transform:scaleX(0);transform-origin:left;transition:transform .6s cubic-bezier(.23,1,.32,1)}
+.scell:hover .scell-shine{transform:scaleX(1)}
+.sn{font-family:'Bebas Neue',cursive;font-size:54px;line-height:1;
+  background:linear-gradient(135deg,var(--paper) 20%,rgba(244,239,230,.45));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;margin-bottom:7px}
+.sl{font-size:10px;color:rgba(244,239,230,.3);
+  letter-spacing:.12em;text-transform:uppercase;font-weight:500}
+
+/* ── FEATURES ────────────────────────────────────────── */
+.fsec{padding:80px 52px 110px;max-width:1120px;margin:0 auto}
+.shdr{display:flex;align-items:flex-start;justify-content:space-between;
+  margin-bottom:72px;gap:40px;flex-wrap:wrap}
+.sey{font-family:'JetBrains Mono',monospace;font-size:10px;
+  letter-spacing:.18em;text-transform:uppercase;color:var(--gold);
+  margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.sey::before{content:'//';opacity:.45}
+.sh2{font-family:'Instrument Serif',serif;
+  font-size:clamp(2.2rem,4vw,3.8rem);line-height:1.08;
+  letter-spacing:-.022em;color:var(--paper)}
+.sh2 em{font-style:italic;color:rgba(244,239,230,.38)}
+.sdesc{max-width:270px;font-size:13px;color:rgba(244,239,230,.38);
+  line-height:1.8;align-self:flex-end}
+
+/* bento */
+.bento{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
+.b1{grid-column:1/6}.b2{grid-column:6/13}.b3{grid-column:1/13}
+.bcard{border:1px solid var(--line);border-radius:4px;padding:34px;
+  background:rgba(244,239,230,.018);
+  position:relative;overflow:hidden;
+  transition:border-color .45s,background .45s,transform .45s,box-shadow .45s}
+.bcard:hover{border-color:rgba(201,168,76,.2);
+  background:rgba(201,168,76,.018);
+  transform:translateY(-3px);
+  box-shadow:0 24px 60px rgba(0,0,0,.45)}
+/* spotlight glow */
+.bcard::after{content:'';position:absolute;inset:0;
+  background:radial-gradient(circle at var(--sx,50%) var(--sy,50%),rgba(201,168,76,.075) 0%,transparent 55%);
+  opacity:0;transition:opacity .4s;pointer-events:none}
+.bcard:hover::after{opacity:1}
+/* inner top edge glow */
+.bcard::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(201,168,76,.3),transparent);
+  opacity:0;transition:opacity .4s}
+.bcard:hover::before{opacity:1}
+.bnum{position:absolute;top:22px;right:22px;font-family:'Bebas Neue',cursive;
+  font-size:76px;line-height:1;color:rgba(244,239,230,.022);pointer-events:none}
+.btag{display:inline-flex;align-items:center;gap:5px;
+  font-family:'JetBrains Mono',monospace;font-size:9px;
+  letter-spacing:.15em;text-transform:uppercase;color:var(--gold);
+  margin-bottom:18px;padding:5px 9px;
+  border:1px solid rgba(201,168,76,.18);border-radius:2px}
+.bti{font-family:'Instrument Serif',serif;font-size:25px;
+  color:var(--paper);margin-bottom:9px;line-height:1.2}
+.bde{font-size:13px;color:rgba(244,239,230,.38);line-height:1.75;margin-bottom:26px}
+
+/* connect card */
+.cl{display:flex;flex-direction:column;gap:7px}
+.ci{display:flex;align-items:center;gap:11px;padding:11px 13px;
+  border:1px solid rgba(244,239,230,.055);border-radius:2px;
+  background:rgba(244,239,230,.018);transition:all .3s}
+.ci:hover{border-color:rgba(201,168,76,.18);transform:translateX(5px)}
+.clo{width:25px;height:25px;border-radius:3px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:10px;font-weight:800;color:#fff;flex-shrink:0}
+.cn{flex:1;font-size:12px;color:rgba(244,239,230,.55);font-weight:500}
+.cs{font-family:'JetBrains Mono',monospace;font-size:9px;color:#4ADE80;
+  letter-spacing:.1em;display:flex;align-items:center;gap:4px}
+.csd{width:4px;height:4px;border-radius:50%;background:#4ADE80;
+  animation:pdot 2s infinite}
+
+/* ai draft card */
+.rc{position:relative;min-height:116px}
+.rp{position:absolute;inset:0;padding:16px;
+  border:1px solid rgba(244,239,230,.055);border-radius:2px;
+  background:rgba(244,239,230,.018);
+  display:flex;flex-direction:column;gap:7px;
+  transition:opacity .55s cubic-bezier(.23,1,.32,1),transform .55s cubic-bezier(.23,1,.32,1);
+  opacity:0;transform:translateY(10px);pointer-events:none}
+.rp.on{opacity:1;transform:translateY(0);pointer-events:all}
+.rpl{font-family:'JetBrains Mono',monospace;font-size:9px;
+  letter-spacing:.12em;text-transform:uppercase}
+.rpt{font-size:12px;line-height:1.65}
+.rpa{display:flex;gap:7px;margin-top:3px}
+.rpb{padding:6px 13px;border-radius:2px;border:none;
+  font-family:'Syne',sans-serif;font-size:10px;font-weight:600;
+  cursor:pointer;letter-spacing:.05em;transition:all .2s}
+.rpbo{background:transparent;border:1px solid rgba(244,239,230,.14);
+  color:rgba(244,239,230,.45)}
+.rpbg{background:var(--gold);color:var(--ink)}
+.rpbg:hover{background:var(--gold2)}
+.dots{display:flex;gap:5px;justify-content:center;margin-top:11px}
+.dot{width:16px;height:2px;background:rgba(244,239,230,.1);
+  border-radius:1px;transition:all .35s}
+.dot.on{background:var(--gold);width:30px}
+
+/* seo card */
+.seoi{display:grid;grid-template-columns:1fr 1fr;gap:44px;align-items:center}
+.rtl{display:flex;flex-direction:column;gap:11px}
+.rrow{display:flex;align-items:center;gap:12px}
+.rn{font-family:'Bebas Neue',cursive;font-size:19px;
+  letter-spacing:.05em;width:34px;flex-shrink:0}
+.rbg{flex:1;height:2px;background:rgba(244,239,230,.05);
+  border-radius:2px;overflow:hidden}
+.rbf{height:100%;border-radius:2px;transition:width 1.6s cubic-bezier(.23,1,.32,1)}
+.rl{font-family:'JetBrains Mono',monospace;font-size:9px;
+  color:rgba(244,239,230,.28);width:66px;text-align:right;letter-spacing:.07em}
+.smets{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.sm{padding:20px;border:1px solid var(--line);border-radius:2px;
+  background:rgba(244,239,230,.018);text-align:center;transition:all .4s}
+.sm:hover{border-color:rgba(201,168,76,.18);background:rgba(201,168,76,.025)}
+.smv{font-family:'Bebas Neue',cursive;font-size:36px;letter-spacing:.04em;
+  background:linear-gradient(135deg,var(--gold2),var(--gold));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.sml{font-size:10px;color:rgba(244,239,230,.28);
+  letter-spacing:.1em;text-transform:uppercase;margin-top:3px}
+
+/* ── TESTIMONIALS ────────────────────────────────────── */
+.tsec{padding:70px 52px 110px;max-width:1120px;margin:0 auto}
+.tgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.tc{padding:30px;border:1px solid var(--line);border-radius:4px;
+  background:rgba(244,239,230,.018);
+  transition:all .45s cubic-bezier(.23,1,.32,1);
+  position:relative;overflow:hidden}
+.tc::before{content:'\201C';position:absolute;top:-8px;right:18px;
+  font-family:'Instrument Serif',serif;font-size:110px;
+  color:rgba(201,168,76,.035);line-height:1;pointer-events:none}
+.tc:hover{border-color:rgba(201,168,76,.18);
+  transform:translateY(-5px);
+  box-shadow:0 30px 70px rgba(0,0,0,.45)}
+.tcs{display:flex;gap:2px;margin-bottom:14px;font-size:12px}
+.tcq{font-family:'Instrument Serif',serif;font-size:15px;
+  line-height:1.7;color:rgba(244,239,230,.72);
+  margin-bottom:22px;font-style:italic}
+.tcn{font-size:13px;font-weight:600;color:var(--paper)}
+.tcr{font-size:10px;color:rgba(244,239,230,.28);margin-top:2px;
+  font-family:'JetBrains Mono',monospace;letter-spacing:.05em}
+
+/* ── URGENCY ─────────────────────────────────────────── */
+.usec{position:relative;padding:80px 52px 110px;
+  text-align:center;overflow:hidden}
+/* grid bg */
+.ugrid{position:absolute;inset:0;pointer-events:none;
+  background:
+    repeating-linear-gradient(0deg,transparent,transparent 58px,rgba(244,239,230,.028) 58px,rgba(244,239,230,.028) 59px),
+    repeating-linear-gradient(90deg,transparent,transparent 58px,rgba(244,239,230,.028) 58px,rgba(244,239,230,.028) 59px)}
+/* center fade */
+.ugrid::after{content:'';position:absolute;inset:0;
+  background:radial-gradient(ellipse 80% 80% at 50% 50%,rgba(4,6,12,.85) 0%,transparent 70%)}
+.uglow{position:absolute;bottom:-20%;left:50%;transform:translateX(-50%);
+  width:900px;height:500px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(ellipse,rgba(201,168,76,.1) 0%,rgba(201,168,76,.04) 30%,transparent 70%);
+  animation:ugpulse 4s ease-in-out infinite}
+@keyframes ugpulse{0%,100%{opacity:.7}50%{opacity:1}}
+.uinn{position:relative;z-index:2;max-width:660px;margin:0 auto}
+.unum{font-family:'Bebas Neue',cursive;
+  font-size:clamp(5.5rem,14vw,11rem);line-height:.88;
+  letter-spacing:.04em;display:block;
+  background:linear-gradient(180deg,var(--gold2) 0%,var(--gold) 45%,rgba(201,168,76,.28) 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  filter:drop-shadow(0 0 50px rgba(201,168,76,.35))}
+.ulab{font-family:'JetBrains Mono',monospace;font-size:11px;
+  letter-spacing:.22em;text-transform:uppercase;
+  color:rgba(244,239,230,.32);margin-bottom:28px}
+.uh2{font-family:'Instrument Serif',serif;
+  font-size:clamp(1.8rem,3.8vw,3.2rem);line-height:1.12;
+  letter-spacing:-.022em;color:var(--paper);margin-bottom:14px}
+.usub{font-size:14px;color:rgba(244,239,230,.38);
+  line-height:1.78;margin-bottom:44px;
+  max-width:440px;margin-left:auto;margin-right:auto}
+.pw{margin-bottom:44px;max-width:420px;margin-left:auto;margin-right:auto}
+.pm{display:flex;justify-content:space-between;
+  font-family:'JetBrains Mono',monospace;font-size:10px;
+  color:rgba(244,239,230,.28);margin-bottom:9px;letter-spacing:.07em}
+.pt{height:1px;background:rgba(244,239,230,.07);position:relative;overflow:visible}
+.pf{height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2));
+  position:relative;box-shadow:0 0 18px rgba(201,168,76,.55);
+  transition:width 2.2s cubic-bezier(.23,1,.32,1)}
+.pf::after{content:'';position:absolute;right:0;top:50%;
+  transform:translateY(-50%);width:7px;height:7px;
+  border-radius:50%;background:var(--gold2);
+  box-shadow:0 0 14px var(--gold),0 0 28px rgba(201,168,76,.4)}
+.ctab{display:inline-flex;align-items:center;gap:13px;
+  padding:18px 42px;
+  background:linear-gradient(135deg,var(--gold),#9A6B18);
+  color:var(--ink);font-family:'Syne',sans-serif;
+  font-size:12px;font-weight:800;letter-spacing:.11em;text-transform:uppercase;
+  border:none;border-radius:2px;cursor:pointer;text-decoration:none;
+  transition:all .4s cubic-bezier(.23,1,.32,1);
+  box-shadow:0 6px 36px rgba(201,168,76,.28)}
+.ctab:hover{background:linear-gradient(135deg,var(--gold2),var(--gold));
+  transform:translateY(-4px);
+  box-shadow:0 18px 54px rgba(201,168,76,.42)}
+.ctanote{margin-top:14px;font-family:'JetBrains Mono',monospace;
+  font-size:10px;color:rgba(244,239,230,.18);letter-spacing:.07em}
+
+/* ── FOOTER ──────────────────────────────────────────── */
+footer{border-top:1px solid var(--line);padding:36px 52px;
+  display:flex;align-items:center;justify-content:space-between;
+  flex-wrap:wrap;gap:16px}
+.fc{font-family:'JetBrains Mono',monospace;font-size:10px;
+  color:rgba(244,239,230,.18);letter-spacing:.07em}
+.btop{font-family:'JetBrains Mono',monospace;font-size:10px;
+  letter-spacing:.1em;text-transform:uppercase;
+  color:rgba(244,239,230,.28);background:none;
+  border:1px solid var(--line);padding:8px 15px;border-radius:2px;
+  cursor:pointer;transition:all .3s}
+.btop:hover{color:var(--gold);border-color:rgba(201,168,76,.28)}
+
+/* ── SCROLL REVEAL SYSTEM ────────────────────────────── */
+/* All reveal types start hidden */
+.rv,.rv-l,.rv-r,.rv-s,.rv-clip{
+  will-change:transform,opacity;
+  transition:
+    opacity 1s cubic-bezier(.16,1,.3,1),
+    transform 1s cubic-bezier(.16,1,.3,1),
+    clip-path 1s cubic-bezier(.16,1,.3,1)}
+
+.rv      {opacity:0;transform:translateY(52px)}
+.rv-l    {opacity:0;transform:translateX(-64px)}
+.rv-r    {opacity:0;transform:translateX(64px)}
+.rv-s    {opacity:0;transform:scale(.86)}
+.rv-clip {opacity:0;transform:translateY(30px);
+  clip-path:inset(0 0 100% 0)}  /* wipe from bottom */
+
+.rv.in,.rv-l.in,.rv-r.in,.rv-s.in{opacity:1;transform:none}
+.rv-clip.in{opacity:1;transform:none;clip-path:inset(0 0 0% 0)}
+
+/* stagger delays */
+[data-d="1"]{transition-delay:.08s}
+[data-d="2"]{transition-delay:.16s}
+[data-d="3"]{transition-delay:.24s}
+[data-d="4"]{transition-delay:.32s}
+[data-d="5"]{transition-delay:.42s}
+[data-d="6"]{transition-delay:.52s}
+[data-d="7"]{transition-delay:.62s}
+
+/* hero entrance — runs immediately */
+.hero-word{display:inline-block;
+  animation:hw .85s cubic-bezier(.16,1,.3,1) both}
+@keyframes hw{
+  from{transform:translateY(110%);opacity:0}
+  to{transform:translateY(0);opacity:1}}
+.hero-fade{animation:hf .9s cubic-bezier(.16,1,.3,1) both}
+@keyframes hf{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+
+/* ── RESPONSIVE ──────────────────────────────────────── */
+@media(max-width:960px){
+  .hero-inner{grid-template-columns:1fr;gap:40px}
+  .hero-right{display:none}
+  nav,nav.stuck{padding:18px 24px}
+  .hero{padding:100px 24px 60px}
+  .stats-wrap,.fsec,.tsec{padding-left:24px;padding-right:24px}
+  .sgrid{grid-template-columns:repeat(2,1fr)}
+  .bento{grid-template-columns:1fr}
+  .b1,.b2,.b3{grid-column:1}
+  .seoi{grid-template-columns:1fr;gap:30px}
+  .tgrid{grid-template-columns:1fr}
+  .usec{padding:60px 24px 80px}
+  footer{padding:28px 24px;flex-direction:column;text-align:center}
+  .shdr{flex-direction:column}.sdesc{max-width:100%}
+}
+</style>
+</head>
+<body>
+
+<!-- FULL PAGE CANVAS BACKGROUND -->
+<canvas id="bgCanvas"></canvas>
+<div id="noise"></div>
+
+<nav id="nav">
+  <a href="#" class="nlogo"><div class="gem"></div>ReputationShield</a>
+  <a href="#waitlist" class="ncta">Claim Spot</a>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-glow-1"></div>
+  <div class="hero-glow-2"></div>
+  <div class="hero-inner">
+    <div>
+      <div class="eyebrow hero-fade" style="animation-delay:.1s">
+        <span class="ebar"></span>AI Review Defense System · 2026
+      </div>
+      <h1 class="h1">
+        <span class="wline">
+          <span class="hero-word" style="animation-delay:.15s">5-Star</span>&nbsp;<span class="hero-word" style="animation-delay:.22s">Reviews.</span>
+        </span>
+        <span class="wline">
+          <em><span class="hero-word" style="animation-delay:.32s">On Autopilot.</span></em>
+        </span>
+        <span class="wline">
+          <span class="hero-word" style="animation-delay:.44s">Your</span>&nbsp;<span class="hero-word" style="animation-delay:.52s">Reputation,</span>
+        </span>
+        <span class="wline">
+          <span class="hero-word" style="animation-delay:.62s">Defended.</span>
+        </span>
+      </h1>
+      <p class="sub hero-fade" style="animation-delay:.78s">The AI agent that drafts replies, shields your rating, and compounds your local SEO — while you focus on the business you built.</p>
+      <div class="fwrap hero-fade" id="waitlist" style="animation-delay:.92s">
+        <div id="formArea">
+          <div class="frow">
+            <input type="email" id="emailIn" class="femail" placeholder="founder@yourbusiness.com"/>
+            <button class="fbtn" onclick="doSub()">Join Founding Members</button>
+          </div>
+        </div>
+        <div class="fnote"><span class="pulse-dot"></span>50 founding spots · lifetime 50% off · no credit card</div>
+      </div>
+    </div>
+
+    <div class="hero-right">
+      <div class="hcard hc1" id="hc1">
+        <div class="hl">⚡ Live Alert</div>
+        <div class="ht">New 1-Star Review</div>
+        <div class="srow">⭐<span style="opacity:.16">⭐⭐⭐⭐</span></div>
+        <div class="hd">"Service was terrible. Waited 40 minutes and nobody helped…"</div>
+      </div>
+      <div class="hcard hc2" id="hc2">
+        <div class="hl" style="color:var(--gold)">✦ AI Crafting Reply</div>
+        <div class="ht">Analyzing Tone…</div>
+        <div class="hd" style="color:rgba(201,168,76,.6)">Empathetic · Concise · SEO-boosted · Brand-matched</div>
+      </div>
+      <div class="hcard hc3" id="hc3">
+        <div class="hl">✓ Reply Posted</div>
+        <div class="ht">Reputation Defended</div>
+        <div class="srow">⭐⭐⭐⭐⭐</div>
+        <div class="hd">"We sincerely apologize. Please reach out directly — we'd love to make this right."</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MARQUEE -->
+<div class="mwrap">
+  <div class="mtrack">
+    <span class="mi"><span class="ms">✦</span>Google Business Profile</span>
+    <span class="mi"><span class="ms">✦</span>Yelp Integration</span>
+    <span class="mi"><span class="ms">✦</span>TripAdvisor Sync</span>
+    <span class="mi"><span class="ms">✦</span>Apple Maps</span>
+    <span class="mi"><span class="ms">✦</span>AI Reply Drafting</span>
+    <span class="mi"><span class="ms">✦</span>Sentiment Analysis</span>
+    <span class="mi"><span class="ms">✦</span>Local SEO Boost</span>
+    <span class="mi"><span class="ms">✦</span>Real-time Alerts</span>
+    <span class="mi"><span class="ms">✦</span>Google Business Profile</span>
+    <span class="mi"><span class="ms">✦</span>Yelp Integration</span>
+    <span class="mi"><span class="ms">✦</span>TripAdvisor Sync</span>
+    <span class="mi"><span class="ms">✦</span>Apple Maps</span>
+    <span class="mi"><span class="ms">✦</span>AI Reply Drafting</span>
+    <span class="mi"><span class="ms">✦</span>Sentiment Analysis</span>
+    <span class="mi"><span class="ms">✦</span>Local SEO Boost</span>
+    <span class="mi"><span class="ms">✦</span>Real-time Alerts</span>
+  </div>
+</div>
+
+<!-- STATS -->
+<div class="stats-wrap rv">
+  <div class="sgrid">
+    <div class="scell"><div class="scell-shine"></div><div class="sn" data-t="2400" data-s="+">0+</div><div class="sl">Reviews Managed</div></div>
+    <div class="scell"><div class="scell-shine"></div><div class="sn" data-t="49" data-s="★" data-f>0★</div><div class="sl">Avg Star Rating</div></div>
+    <div class="scell"><div class="scell-shine"></div><div class="sn" data-t="98" data-s="%">0%</div><div class="sl">Response Rate</div></div>
+    <div class="scell"><div class="scell-shine"></div><div class="sn" data-t="312" data-s="%">0%</div><div class="sl">SEO Lift Avg.</div></div>
+  </div>
+</div>
+
+<!-- FEATURES -->
+<section class="fsec">
+  <div class="shdr">
+    <div class="rv-l">
+      <div class="sey">Core Capabilities</div>
+      <h2 class="sh2">Everything you need.<br/><em>Nothing you don't.</em></h2>
+    </div>
+    <p class="sdesc rv-r" data-d="2">Three precision tools. One unified system. Built for operators who refuse to leave their reputation to chance.</p>
+  </div>
+  <div class="bento">
+    <!-- Card 1: Connect -->
+    <div class="bcard b1 rv" data-d="1" id="bc1">
+      <div class="bnum">01</div>
+      <div class="btag">⬡ One-Click Connect</div>
+      <h3 class="bti">Every platform.<br/>One dashboard.</h3>
+      <p class="bde">Link all profiles in 60 seconds. We monitor every review, everywhere, the moment it lands.</p>
+      <div class="cl">
+        <div class="ci"><div class="clo" style="background:#4285F4">G</div><span class="cn">Google Business Profile</span><span class="cs"><span class="csd"></span>Live</span></div>
+        <div class="ci"><div class="clo" style="background:#D32323">Y</div><span class="cn">Yelp</span><span class="cs"><span class="csd"></span>Live</span></div>
+        <div class="ci"><div class="clo" style="background:#00AF87">T</div><span class="cn">TripAdvisor</span><span class="cs"><span class="csd"></span>Live</span></div>
+        <div class="ci"><div class="clo" style="background:#007AFF">A</div><span class="cn">Apple Maps</span><span class="cs"><span class="csd"></span>Live</span></div>
+      </div>
+    </div>
+    <!-- Card 2: AI Draft -->
+    <div class="bcard b2 rv" data-d="2" id="bc2">
+      <div class="bnum">02</div>
+      <div class="btag">✦ AI Reply Engine</div>
+      <h3 class="bti">Negative review?<br/>Handled.</h3>
+      <p class="bde">Watch a hostile 1-star transform into a trust-building moment. Automatically.</p>
+      <div class="rc" id="rcycle">
+        <div class="rp on" id="rp0">
+          <div class="rpl" style="color:#F87171">⚠ Incoming — 1 Star</div>
+          <div class="srow" style="font-size:11px">⭐<span style="opacity:.18">⭐⭐⭐⭐</span></div>
+          <div class="rpt" style="color:rgba(244,239,230,.42);font-style:italic">"Worst experience ever. Staff rude, food cold. Will never return or recommend."</div>
+        </div>
+        <div class="rp" id="rp1">
+          <div class="rpl" style="color:var(--gold)">◎ Analyzing…</div>
+          <div class="rpt" style="color:rgba(201,168,76,.58)">Tone: hostile → empathetic · Length: concise · SEO: optimized</div>
+          <div style="margin-top:8px;height:1px;background:rgba(201,168,76,.18);overflow:hidden;border-radius:1px">
+            <div style="height:100%;width:78%;background:var(--gold);border-radius:1px"></div>
+          </div>
+        </div>
+        <div class="rp" id="rp2">
+          <div class="rpl" style="color:#4ADE80">✓ Reply Ready</div>
+          <div class="rpt" style="color:rgba(244,239,230,.62);font-style:italic">"We're sorry to hear this — it's not our standard. Please reach out directly and we'll personally make it right."</div>
+          <div class="rpa">
+            <button class="rpb rpbo">Edit</button>
+            <button class="rpb rpbg">Post Now</button>
+          </div>
+        </div>
+      </div>
+      <div class="dots"><div class="dot on" id="cd0"></div><div class="dot" id="cd1"></div><div class="dot" id="cd2"></div></div>
+    </div>
+    <!-- Card 3: SEO -->
+    <div class="bcard b3 rv" data-d="3" id="bc3">
+      <div class="bnum">03</div>
+      <div class="btag">↑ SEO Acceleration</div>
+      <div class="seoi">
+        <div>
+          <h3 class="bti">From #10 to #1<br/>on Google Maps.</h3>
+          <p class="bde">Consistent keyword-rich replies are the #1 local ranking signal most businesses ignore. We exploit it systematically.</p>
+          <div class="rtl" id="rankTL">
+            <div class="rrow"><span class="rn" style="color:rgba(244,239,230,.18)">#10</span><div class="rbg"><div class="rbf" style="width:0%;background:rgba(244,239,230,.14)" data-w="10"></div></div><span class="rl">3 mo. ago</span></div>
+            <div class="rrow"><span class="rn" style="color:#60A5FA">#6</span><div class="rbg"><div class="rbf" style="width:0%;background:#60A5FA" data-w="40"></div></div><span class="rl">2 mo. ago</span></div>
+            <div class="rrow"><span class="rn" style="color:#A78BFA">#3</span><div class="rbg"><div class="rbf" style="width:0%;background:#A78BFA" data-w="70"></div></div><span class="rl">Last mo.</span></div>
+            <div class="rrow"><span class="rn" style="color:var(--gold)">#1</span><div class="rbg"><div class="rbf" style="width:0%;background:linear-gradient(90deg,var(--gold),var(--gold2));box-shadow:0 0 10px rgba(201,168,76,.5)" data-w="100"></div></div><span class="rl" style="color:var(--gold)">Today</span></div>
+          </div>
+        </div>
+        <div class="smets">
+          <div class="sm rv-s" data-d="3"><div class="smv" data-t="312" data-s="%">0%</div><div class="sml">More Clicks</div></div>
+          <div class="sm rv-s" data-d="4"><div class="smv" data-t="49" data-s="★" data-f>0★</div><div class="sml">Avg Rating</div></div>
+          <div class="sm rv-s" data-d="5"><div class="smv" data-t="6" data-s="wk">0wk</div><div class="sml">To Rank #1</div></div>
+          <div class="sm rv-s" data-d="6"><div class="smv" data-t="100" data-s="%">0%</div><div class="sml">Reply Rate</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TESTIMONIALS -->
+<section class="tsec">
+  <div class="shdr"><div class="rv-l"><div class="sey">Social Proof</div><h2 class="sh2">Real operators.<br/><em>Real results.</em></h2></div></div>
+  <div class="tgrid">
+    <div class="tc rv-clip" data-d="1"><div class="tcs">⭐⭐⭐⭐⭐</div><p class="tcq">Went from rank 9 to rank 1 on Google Maps in under 6 weeks. I thought it was a fluke — it wasn't.</p><div class="tcn">Marco T.</div><div class="tcr">Restaurant Owner · NYC</div></div>
+    <div class="tc rv-clip" data-d="2"><div class="tcs">⭐⭐⭐⭐⭐</div><p class="tcq">I used to dread checking reviews. Now I look forward to it. The AI replies are better than what I'd write myself.</p><div class="tcn">Sarah K.</div><div class="tcr">Salon Director · Los Angeles</div></div>
+    <div class="tc rv-clip" data-d="3"><div class="tcs">⭐⭐⭐⭐⭐</div><p class="tcq">Response rate went from 40% to 100% overnight. Guest satisfaction up 28%. Pays for itself on day one.</p><div class="tcn">James R.</div><div class="tcr">Hotel GM · Chicago</div></div>
+  </div>
+</section>
+
+<!-- URGENCY -->
+<section class="usec">
+  <div class="ugrid"></div>
+  <div class="uglow"></div>
+  <div class="uinn">
+    <span class="unum rv-s">50</span>
+    <div class="ulab rv">Founding Spots Remaining</div>
+    <h2 class="uh2 rv">Don't let your competitor<br/>claim your spot first.</h2>
+    <p class="usub rv">Founding members lock in <strong style="color:var(--paper)">50% off for life</strong>. Once 50 spots fill, standard pricing applies permanently.</p>
+    <div class="pw rv">
+      <div class="pm"><span>0 claimed</span><span style="color:var(--gold)">50 / 100 remaining</span><span>100 total</span></div>
+      <div class="pt"><div class="pf" id="pf" style="width:0%"></div></div>
+    </div>
+    <div class="rv" data-d="2">
+      <a href="#waitlist" class="ctab">Claim My Founding Spot <span style="font-size:17px">→</span></a>
+      <p class="ctanote">No credit card · Setup in 5 minutes · Cancel anytime</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <a href="#" class="nlogo"><div class="gem"></div>ReputationShield</a>
+  <p class="fc">© 2026 ReputationShield AI · All rights reserved</p>
+  <button class="btop" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑ Back to top</button>
+</footer>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// BACKGROUND CANVAS — Aurora + Orbs + Grid + Shooting Stars
+// ═══════════════════════════════════════════════════════════════
+(function(){
+  const canvas = document.getElementById('bgCanvas');
+  const ctx = canvas.getContext('2d');
+  let W, H, t = 0;
+
+  // Orbs
+  const ORBS = [
+    { x:.18, y:.22, r:.38, c:[201,168,76],  spd:.00018, phase:0 },
+    { x:.78, y:.35, r:.32, c:[26,86,200],   spd:.00022, phase:2.1 },
+    { x:.55, y:.75, r:.28, c:[201,168,76],  spd:.00015, phase:4.2 },
+    { x:.88, y:.78, r:.22, c:[80,50,180],   spd:.00025, phase:1.3 },
+    { x:.08, y:.65, r:.25, c:[30,120,220],  spd:.00019, phase:3.5 },
+  ];
+
+  // Shooting stars
+  const STARS = Array.from({length:5},()=>newStar());
+  function newStar(){ return { x:Math.random()*2-0.5, y:Math.random()*.4, vx:.0018+Math.random()*.003, vy:.0008+Math.random()*.0015, len:Math.random()*.12+.05, alpha:0, life:0, maxLife: 120+Math.random()*160 }; }
+
+  // Static small stars
+  const SPARKLES = Array.from({length:120},()=>({
+    x:Math.random(), y:Math.random(),
+    r:Math.random()*.9+.2,
+    alpha:Math.random()*.4+.05,
+    twinkle:Math.random()*Math.PI*2,
+    spd:Math.random()*.02+.005
+  }));
+
+  function resize(){
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resize); resize();
+
+  // Horizontal scan lines (subtle)
+  function drawGrid(){
+    ctx.save();
+    ctx.strokeStyle = 'rgba(244,239,230,0.022)';
+    ctx.lineWidth = .5;
+    const step = 72;
+    for(let y=0;y<H;y+=step){ ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke(); }
+    for(let x=0;x<W;x+=step){ ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke(); }
+    ctx.restore();
+  }
+
+  function drawOrbs(){
+    ORBS.forEach(o=>{
+      const px = (o.x + Math.sin(t*o.spd + o.phase)*.06) * W;
+      const py = (o.y + Math.cos(t*o.spd*1.3 + o.phase)*.04) * H;
+      const pr = o.r * Math.min(W,H);
+      const g = ctx.createRadialGradient(px,py,0,px,py,pr);
+      const [r,gg,b] = o.c;
+      g.addColorStop(0,`rgba(${r},${gg},${b},0.07)`);
+      g.addColorStop(0.4,`rgba(${r},${gg},${b},0.03)`);
+      g.addColorStop(1,`rgba(${r},${gg},${b},0)`);
+      ctx.beginPath();
+      ctx.fillStyle = g;
+      ctx.arc(px,py,pr,0,Math.PI*2);
+      ctx.fill();
+    });
+  }
+
+  function drawSparkles(){
+    SPARKLES.forEach(s=>{
+      const a = s.alpha * (.5 + .5*Math.sin(t*s.spd + s.twinkle));
+      ctx.beginPath();
+      ctx.arc(s.x*W, s.y*H, s.r, 0, Math.PI*2);
+      ctx.fillStyle = `rgba(244,239,230,${a})`;
+      ctx.fill();
+    });
+  }
+
+  function drawShootingStars(){
+    STARS.forEach((s,i)=>{
+      s.life++;
+      s.x += s.vx; s.y += s.vy;
+      if(s.life < 30) s.alpha = s.life/30;
+      else if(s.life > s.maxLife - 30) s.alpha = (s.maxLife - s.life)/30;
+      else s.alpha = 1;
+      if(s.life > s.maxLife){ STARS[i] = newStar(); return; }
+      const x1 = s.x * W, y1 = s.y * H;
+      const x2 = (s.x - s.vx * s.len * W / s.vx) * W - s.len * W;
+      const y2 = y1 - s.vy/s.vx * s.len * W;
+      const grad = ctx.createLinearGradient(x2, y2, x1, y1);
+      grad.addColorStop(0, `rgba(201,168,76,0)`);
+      grad.addColorStop(1, `rgba(201,168,76,${s.alpha * .55})`);
+      ctx.beginPath();
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = .8;
+      ctx.moveTo(x2, y2); ctx.lineTo(x1, y1);
+      ctx.stroke();
+      // dot at head
+      ctx.beginPath();
+      ctx.arc(x1, y1, 1.2, 0, Math.PI*2);
+      ctx.fillStyle = `rgba(232,201,122,${s.alpha * .7})`;
+      ctx.fill();
+    });
+  }
+
+  // Aurora horizontal bands
+  function drawAurora(){
+    const bands = [
+      { y:.12, c:'rgba(201,168,76,0.028)', h:.22 },
+      { y:.55, c:'rgba(26,86,200,0.022)', h:.3 },
+      { y:.82, c:'rgba(201,168,76,0.018)', h:.2 },
+    ];
+    bands.forEach(b=>{
+      const cy = (b.y + Math.sin(t*.00008) * .04) * H;
+      const bh = b.h * H;
+      const g = ctx.createLinearGradient(0, cy - bh/2, 0, cy + bh/2);
+      g.addColorStop(0,'rgba(0,0,0,0)');
+      g.addColorStop(.5,b.c);
+      g.addColorStop(1,'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, cy - bh/2, W, bh);
+    });
+  }
+
+  function loop(){
+    t++;
+    ctx.clearRect(0,0,W,H);
+    // Deep bg
+    ctx.fillStyle = '#04060C';
+    ctx.fillRect(0,0,W,H);
+    drawGrid();
+    drawAurora();
+    drawOrbs();
+    drawSparkles();
+    drawShootingStars();
+    requestAnimationFrame(loop);
+  }
+  loop();
+})();
+
+// ═══════════════════════════════════════════════════════════════
+// NAV SCROLL
+// ═══════════════════════════════════════════════════════════════
+window.addEventListener('scroll',()=>
+  document.getElementById('nav').classList.toggle('stuck', scrollY > 40));
+
+// ═══════════════════════════════════════════════════════════════
+// FORM
+// ═══════════════════════════════════════════════════════════════
+function doSub(){
+  const v = document.getElementById('emailIn').value;
+  if(!v || !v.includes('@')) return;
+  document.getElementById('formArea').innerHTML =
+    '<div class="ok-box">✓ You\'re in. Expect an email within 24 hours.</div>';
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SCROLL REVEAL — IntersectionObserver
+// ═══════════════════════════════════════════════════════════════
+const triggered = new Set();
+const revealObs = new IntersectionObserver(entries=>{
+  entries.forEach(e=>{
+    if(!e.isIntersecting) return;
+    e.target.classList.add('in');
+    // counters
+    e.target.querySelectorAll('[data-t]').forEach(runCounter);
+    if(e.target.dataset.t) runCounter(e.target);
+    // rank bars
+    if(e.target.id === 'bc3'){
+      setTimeout(()=>{
+        document.querySelectorAll('#rankTL .rbf')
+          .forEach(b=>{ b.style.width = b.dataset.w + '%'; });
+      }, 350);
+    }
+    // progress bar
+    if(e.target.classList.contains('pw')||e.target.closest('.pw')){
+      setTimeout(()=>{ document.getElementById('pf').style.width = '50%'; }, 250);
+    }
+  });
+},{ threshold: 0.1, rootMargin: '0px 0px -60px 0px' });
+
+document.querySelectorAll('.rv,.rv-l,.rv-r,.rv-s,.rv-clip').forEach(el=>revealObs.observe(el));
+
+// observe stat cells + metric boxes
+['.scell','.sm'].forEach(sel=>
+  document.querySelectorAll(sel).forEach(el=>{
+    const o = new IntersectionObserver(es=>
+      es.forEach(e=>{ if(e.isIntersecting) e.target.querySelectorAll('[data-t]').forEach(runCounter); }),
+      {threshold:.35});
+    o.observe(el);
+  })
+);
+
+// ═══════════════════════════════════════════════════════════════
+// COUNTER ANIMATION
+// ═══════════════════════════════════════════════════════════════
+function runCounter(el){
+  if(triggered.has(el)) return;
+  triggered.add(el);
+  const target = parseFloat(el.dataset.t);
+  const suf = el.dataset.s || '';
+  const isFloat = el.hasAttribute('data-f');
+  const dur = 2000;
+  const start = performance.now();
+  (function tick(now){
+    const p = Math.min((now - start)/dur, 1);
+    const ease = 1 - Math.pow(1-p, 3);
+    const v = target * ease;
+    el.textContent = (isFloat ? (v/10).toFixed(1) : Math.floor(v).toLocaleString()) + suf;
+    if(p < 1) requestAnimationFrame(tick);
+    else el.textContent = (isFloat ? (target/10).toFixed(1) : target.toLocaleString()) + suf;
+  })(start);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// AI REVIEW CYCLE
+// ═══════════════════════════════════════════════════════════════
+let rs = 0;
+setInterval(()=>{
+  document.getElementById('rp'+rs).classList.remove('on');
+  document.getElementById('cd'+rs).classList.remove('on');
+  rs = (rs+1)%3;
+  document.getElementById('rp'+rs).classList.add('on');
+  document.getElementById('cd'+rs).classList.add('on');
+}, 3000);
+
+// ═══════════════════════════════════════════════════════════════
+// BENTO CARD SPOTLIGHT GLOW
+// ═══════════════════════════════════════════════════════════════
+document.querySelectorAll('.bcard').forEach(card=>{
+  card.addEventListener('mousemove', e=>{
+    const r = card.getBoundingClientRect();
+    card.style.setProperty('--sx', ((e.clientX-r.left)/r.width*100).toFixed(1)+'%');
+    card.style.setProperty('--sy', ((e.clientY-r.top)/r.height*100).toFixed(1)+'%');
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════
+// HERO 3D CARD PARALLAX
+// ═══════════════════════════════════════════════════════════════
+const hcards = [
+  {el:'hc1', bx:-13, by:8, bz:-2},
+  {el:'hc2', bx:-7,  by:4, bz:1 },
+  {el:'hc3', bx:-3,  by:2, bz:2 },
+];
+let tgx=0, tgy=0, cgx=0, cgy=0;
+document.addEventListener('mousemove', e=>{
+  tgx = (e.clientX/innerWidth - .5)*2;
+  tgy = (e.clientY/innerHeight - .5)*2;
+});
+(function tickPara(){
+  cgx += (tgx-cgx)*.06;
+  cgy += (tgy-cgy)*.06;
+  hcards.forEach(({el,bx,by,bz})=>{
+    const e = document.getElementById(el);
+    if(e) e.style.transform =
+      `rotateX(${by + cgy*4}deg) rotateY(${bx + cgx*6}deg) rotateZ(${bz}deg)`;
+  });
+  requestAnimationFrame(tickPara);
+})();
+
+// ═══════════════════════════════════════════════════════════════
+// WIREFRAME GLOBE (hero background right side)
+// ═══════════════════════════════════════════════════════════════
+(function(){
+  const c = document.createElement('canvas');
+  c.style.cssText = 'position:absolute;right:-6%;top:50%;transform:translateY(-50%);width:620px;height:620px;pointer-events:none;opacity:.09;z-index:1';
+  document.querySelector('.hero').appendChild(c);
+  const ctx = c.getContext('2d');
+  c.width=620; c.height=620;
+  const cx=310,cy=310,R=266; let angle=0;
+  function proj(lat,lon,a){
+    const ph=(lat/180)*Math.PI, th=(lon/180)*Math.PI+a;
+    const x=R*Math.cos(ph)*Math.cos(th), y=R*Math.sin(ph), z=R*Math.cos(ph)*Math.sin(th);
+    return{x:cx+x,y:cy-y,z};
+  }
+  function draw(){
+    ctx.clearRect(0,0,620,620); ctx.lineWidth=.45;
+    for(let i=0;i<=13;i++){
+      const lat=-90+(180/13)*i; ctx.beginPath(); let f=true;
+      for(let j=0;j<=130;j++){
+        const p=proj(lat,-180+(360/130)*j,angle);
+        if(p.z>0){ctx.strokeStyle=`rgba(201,168,76,${Math.min(.6,p.z/R*.8)})`;f?ctx.moveTo(p.x,p.y):ctx.lineTo(p.x,p.y);f=false}
+        else{ctx.stroke();ctx.beginPath();f=true}
+      }ctx.stroke();
+    }
+    for(let i=0;i<20;i++){
+      const lon=(360/20)*i; ctx.beginPath(); let f=true;
+      for(let j=0;j<=65;j++){
+        const p=proj(-90+(180/65)*j,lon,angle);
+        if(p.z>0){ctx.strokeStyle=`rgba(201,168,76,${Math.min(.6,p.z/R*.8)})`;f?ctx.moveTo(p.x,p.y):ctx.lineTo(p.x,p.y);f=false}
+        else{ctx.stroke();ctx.beginPath();f=true}
+      }ctx.stroke();
+    }
+    angle+=.0025; requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+// ═══════════════════════════════════════════════════════════════
+// PARALLAX SECTIONS — subtle depth on scroll
+// ═══════════════════════════════════════════════════════════════
+const parallaxEls = [
+  { el: document.querySelector('.hero-glow-1'), speed: .18 },
+  { el: document.querySelector('.hero-glow-2'), speed: .12 },
+];
+let lastScroll = 0;
+window.addEventListener('scroll', ()=>{
+  const sy = window.scrollY;
+  parallaxEls.forEach(({el, speed})=>{
+    if(el) el.style.transform = `translate(-50%, calc(-50% + ${sy * speed}px))`;
+  });
+  lastScroll = sy;
+},{passive:true});
+</script>
+</body>
+</html>
