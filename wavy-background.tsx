@@ -28,15 +28,11 @@ export const WavyBackground = memo(function WavyBackground({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animationRef = useRef<number>(0);
   const ntRef = useRef(0);
-  const [isSafari, setIsSafari] = useState(false);
-
-  useEffect(() => {
-    setIsSafari(
-      typeof window !== "undefined" &&
-        navigator.userAgent.includes("Safari") &&
-        !navigator.userAgent.includes("Chrome")
-    );
-  }, []);
+  const [isSafari] = useState(() =>
+    typeof window !== "undefined" &&
+      navigator.userAgent.includes("Safari") &&
+      !navigator.userAgent.includes("Chrome")
+  );
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -62,17 +58,18 @@ export const WavyBackground = memo(function WavyBackground({
     ctx.filter = `blur(${blur}px)`;
 
     const drawWave = (n: number) => {
-      ntRef.current += getSpeed();
+      const nt = ntRef.current += getSpeed();
+      const centerY = h * 0.5;
       for (let i = 0; i < n; i++) {
+        const noiseOffset = 0.25 * i;
         ctx.beginPath();
         ctx.lineWidth = waveWidth ?? 45;
         ctx.strokeStyle = waveColors[i % waveColors.length];
-        for (let x = 0; x < w; x += 4) {
-          const y = noise(x / 900, 0.25 * i, ntRef.current) * 120;
-          ctx.lineTo(x, y + h * 0.5);
+        for (let x = 0; x < w; x += 10) {
+          const y = noise(x / 900, noiseOffset, nt) * 120;
+          ctx.lineTo(x, y + centerY);
         }
         ctx.stroke();
-        ctx.closePath();
       }
     };
 

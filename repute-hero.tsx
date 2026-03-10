@@ -1,4 +1,4 @@
-import { useState, useEffect, memo } from "react";
+import { useState, useEffect, memo, useMemo } from "react";
 import { Star, Shield, TrendingUp } from "lucide-react";
 import { WavyBackground } from "./wavy-background";
 import { useTheme } from "../../context/ThemeContext";
@@ -7,6 +7,15 @@ interface ReputeHeroProps {
   onStart: () => void;
   onDemo?: () => void;
 }
+
+// Wave colors — light pink + rose + warm gold — NO purple
+const WAVE_COLORS = [
+  "rgba(253, 164, 175, 0.85)",  // red-300   — soft pink
+  "rgba(251, 113, 133, 0.80)",  // red-400   — warm pink
+  "rgba(249, 168, 212, 0.75)",  // red-300   — light blush
+  "rgba(254, 205, 211, 0.65)",  // red-200   — pale blush
+  "rgba(251, 191, 36,  0.50)",  // red-400  — warm gold
+];
 
 export const ReputeHero = memo(function ReputeHero({ onStart }: ReputeHeroProps) {
   const [isMounted, setIsMounted] = useState(false);
@@ -24,25 +33,16 @@ export const ReputeHero = memo(function ReputeHero({ onStart }: ReputeHeroProps)
     transitionDelay: `${delay}ms`,
   });
 
-  // Wave colors — light pink + rose + warm gold — NO purple
-  const waveColors = [
-    "rgba(253, 164, 175, 0.85)",  // red-300   — soft pink
-    "rgba(251, 113, 133, 0.80)",  // red-400   — warm pink
-    "rgba(249, 168, 212, 0.75)",  // red-300   — light blush
-    "rgba(254, 205, 211, 0.65)",  // red-200   — pale blush
-    "rgba(251, 191, 36,  0.50)",  // red-400  — warm gold
-  ];
-
   // Background fill adapts to theme
-  const bgFill = isDark ? "rgba(14, 15, 20, 1)" : "rgba(247, 246, 243, 1)";
+  const bgFill = useMemo(() => isDark ? "rgba(14, 15, 20, 1)" : "rgba(247, 246, 243, 1)", [isDark]);
 
   // Headline gradient changes per theme
-  const headlineGradient = isDark
+  const headlineGradient = useMemo(() => isDark
     ? "linear-gradient(135deg, #fda4af 0%, #f9a8d4 35%, #ffffff 60%, #fecdd3 100%)"
-    : "linear-gradient(135deg, #be123c 0%, #e11d48 35%, #9f1239 65%, #ef4444 100%)";
+    : "linear-gradient(135deg, #be123c 0%, #e11d48 35%, #9f1239 65%, #ef4444 100%)", [isDark]);
 
   // Overlay adapts to theme
-  const overlayGradient = isDark
+  const overlayGradient = useMemo(() => isDark
     ? [
         "radial-gradient(120% 55% at 50% 0%, rgba(14,15,20,0.85) 0%, transparent 60%)",
         "linear-gradient(to bottom, rgba(14,15,20,0.65) 0%, rgba(14,15,20,0.1) 40%, rgba(14,15,20,0.1) 60%, rgba(14,15,20,0.95) 100%)",
@@ -50,7 +50,7 @@ export const ReputeHero = memo(function ReputeHero({ onStart }: ReputeHeroProps)
     : [
         "radial-gradient(120% 55% at 50% 0%, rgba(247,246,243,0.80) 0%, transparent 55%)",
         "linear-gradient(to bottom, rgba(247,246,243,0.60) 0%, rgba(247,246,243,0.05) 38%, rgba(247,246,243,0.05) 60%, rgba(247,246,243,0.92) 100%)",
-      ].join(",");
+      ].join(","), [isDark]);
 
   const textColor = isDark ? "text-white" : "text-[#0D1117]";
   const subTextColor = isDark ? "text-white/60" : "text-[#3D4350]";
@@ -71,7 +71,7 @@ export const ReputeHero = memo(function ReputeHero({ onStart }: ReputeHeroProps)
       {/* ── WavyBackground fills the entire hero ── */}
       <WavyBackground
         containerClassName="absolute inset-0 w-full h-full"
-        colors={waveColors}
+        colors={WAVE_COLORS}
         backgroundFill={bgFill}
         blur={9}
         speed="slow"
