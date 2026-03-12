@@ -1,0 +1,3 @@
+## 2025-03-10 - [Unstable props trigger Canvas animation restarts]
+**Learning:** In this codebase, the `WavyBackground` component's `useEffect` hook depends on its `colors` prop. Passing a new array literal on every render of the parent (`ReputeHero`) caused the entire animation loop to cancel and restart, and the noise generator to re-seed, leading to visual stutters and unnecessary CPU overhead during theme changes or parent re-renders.
+**Action:** Always move static configuration arrays (like `WAVE_COLORS`) outside of component definitions or wrap them in `useMemo` to maintain stable references and avoid expensive effect re-runs.

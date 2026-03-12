@@ -659,6 +659,8 @@ export function LandingPage({ setView }: LandingPageProps) {
     };
   }, [startTimer]);
 
+  const handleStart = useCallback(() => setView("signup"), [setView]);
+
   const goToStep = useCallback(
     (i: number) => {
       setActiveStep(i);
@@ -672,7 +674,7 @@ export function LandingPage({ setView }: LandingPageProps) {
     <div className="overflow-x-hidden" style={{ background: "transparent" }}>
 
       {/* ══ HERO ══ */}
-      <ReviewFlowHero onStart={() => setView("signup")} />
+      <ReviewFlowHero onStart={handleStart} />
 
       {/* ══ STATS BAR ══ */}
       <section
